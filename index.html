@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>单词消除挑战</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .container {
+      background: white;
+      border-radius: 24px;
+      padding: 40px 32px;
+      width: 360px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    }
+
+    h1 { font-size: 22px; color: #333; margin-bottom: 6px; }
+    .subtitle { font-size: 13px; color: #999; margin-bottom: 24px; }
+
+    /* Timer */
+    .timer-wrap { margin-bottom: 20px; }
+    .timer {
+      font-size: 48px;
+      font-weight: 700;
+      color: #667eea;
+      line-height: 1;
+    }
+    .timer.urgent { color: #e53e3e; animation: pulse 0.5s infinite; }
+    @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+
+    /* Score */
+    .score-wrap { margin-bottom: 28px; }
+    .score-label { font-size: 13px; color: #999; }
+    .score { font-size: 32px; font-weight: 700; color: #48bb78; }
+
+    /* Word card */
+    .word-card {
+      background: linear-gradient(135deg, #f6f9fe, #e8f0fe);
+      border-radius: 16px;
+      padding: 32px 20px;
+      margin-bottom: 24px;
+      min-height: 110px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      transition: all 0.3s;
+    }
+    .word-card.correct {
+      background: linear-gradient(135deg, #f0fff4, #c6f6d5);
+      animation: pop 0.4s ease;
+    }
+    .word-card.wrong {
+      background: linear-gradient(135deg, #fff5f5, #fed7d7);
+      animation: shake 0.4s ease;
+    }
+    @keyframes pop { 0%{transform:scale(1)} 50%{transform:scale(1.1)} 100%{transform:scale(1)} }
+    @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+
+    .word {
+      font-size: 40px;
+      font-weight: 700;
+      color: #2d3748;
+      letter-spacing: 2px;
+    }
+    .word-hint { font-size: 13px; color: #999; margin-top: 8px; }
+    .feedback {
+      font-size: 14px;
+      margin-top: 10px;
+      min-height: 20px;
+      color: #718096;
+    }
+    .feedback.ok { color: #38a169; font-weight: 600; }
+    .feedback.err { color: #e53e3e; }
+
+    /* Mic button */
+    .mic-btn {
+      width: 72px; height: 72px;
+      border-radius: 50%;
+      border: none;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      font-size: 28px;
+      cursor: pointer;
+      margin-bottom: 16px;
+      transition: transform 0.15s, box-shadow 0.15s;
+      box-shadow: 0 6px 20px rgba(102,126,234,0.5);
+    }
+    .mic-btn:active { transform: scale(0.93); }
+    .mic-btn.listening {
+      background: linear-gradient(135deg, #fc8181, #e53e3e);
+      animation: glow 1s infinite;
+      box-shadow: 0 6px 20px rgba(229,62,62,0.5);
+    }
+    @keyframes glow { 0%,100%{box-shadow:0 6px 20px rgba(229,62,62,0.4)} 50%{box-shadow:0 6px 30px rgba(229,62,62,0.8)} }
+
+    .mic-label { font-size: 13px; color: #999; margin-bottom: 24px; }
+
+    /* Start / Result */
+    .start-btn, .restart-btn {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      border: none;
+      border-radius: 50px;
+      padding: 14px 40px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(102,126,234,0.4);
+      transition: transform 0.15s;
+    }
+    .start-btn:active, .restart-btn:active { transform: scale(0.96); }
+
+    .result-panel { display: none; }
+    .result-panel h2 { font-size: 22px; color: #333; margin-bottom: 12px; }
+    .result-num { font-size: 72px; font-weight: 700; color: #667eea; line-height: 1; }
+    .result-sub { font-size: 14px; color: #999; margin-bottom: 28px; }
+
+    .game-panel { display: none; }
+    .intro-panel { }
+
+    /* Progress bar */
+    .progress-wrap { height: 6px; background: #e2e8f0; border-radius: 3px; margin-bottom: 24px; overflow: hidden; }
+    .progress-bar { height: 100%; background: linear-gradient(90deg, #667eea, #764ba2); border-radius: 3px; transition: width 1s linear; }
+
+    /* Browser support warning */
+    .warn { font-size: 12px; color: #e53e3e; margin-top: 8px; display: none; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Intro -->
+  <div class="intro-panel" id="introPanel">
+    <h1>🎯 单词消除挑战</h1>
+    <p class="subtitle">看到单词，大声朗读，读对就消除！</p>
+    <div class="word-card" style="margin-bottom:28px;">
+      <div class="word">apple</div>
+      <div class="word-hint">60 秒内消除尽可能多的单词</div>
+    </div>
+    <button class="start-btn" id="startBtn" onclick="startGame()">开始挑战 🚀</button>
+    <p class="warn" id="warnMsg">⚠️ 你的浏览器不支持语音识别，请使用 Chrome 或 Edge</p>
+  </div>
+
+  <!-- Game -->
+  <div class="game-panel" id="gamePanel">
+    <div class="timer-wrap">
+      <div class="timer" id="timerDisplay">60</div>
+    </div>
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progressBar" style="width:100%"></div>
+    </div>
+    <div class="score-wrap">
+      <div class="score-label">已消除</div>
+      <div class="score" id="scoreDisplay">0</div>
+    </div>
+    <div class="word-card" id="wordCard">
+      <div class="word" id="wordDisplay">—</div>
+      <div class="feedback" id="feedbackDisplay"></div>
+    </div>
+    <button class="mic-btn" id="micBtn" onclick="toggleListen()">🎤</button>
+    <div class="mic-label" id="micLabel">点击麦克风开始朗读</div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-panel" id="resultPanel">
+    <h1>🎉 挑战完成！</h1>
+    <p class="subtitle">60 秒内你共消除了</p>
+    <div class="result-num" id="resultNum">0</div>
+    <div class="result-sub">个单词</div>
+    <button class="restart-btn" onclick="resetGame()">再来一次 🔄</button>
+  </div>
+
+</div>
+
+<script>
+// ── Word bank ──────────────────────────────────────────────────────────────
+const WORDS = [
+  "apple","banana","cat","dog","elephant","fish","grape","hat","ice","juice",
+  "kite","lemon","mango","night","orange","pencil","queen","rabbit","sun","tree",
+  "umbrella","violet","water","xray","yellow","zebra","book","chair","door","egg",
+  "flower","garden","house","island","jungle","kitchen","light","mountain","nose","ocean",
+  "piano","quiet","river","school","table","under","valley","window","box","yard",
+  "cloud","dream","earth","forest","green","happy","insect","jacket","king","lake",
+  "magic","nature","open","paper","quick","road","snake","tiger","ugly","voice",
+  "wolf","extra","young","zoom","air","bird","cake","dance","eagle","fall"
+];
+
+// ── State ──────────────────────────────────────────────────────────────────
+let score = 0;
+let timeLeft = 60;
+let timerInterval = null;
+let currentWord = '';
+let wordPool = [];
+let recognition = null;
+let listening = false;
+let gameRunning = false;
+
+// ── Speech Recognition ─────────────────────────────────────────────────────
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+function initRecognition() {
+  if (!SpeechRecognition) return null;
+  const r = new SpeechRecognition();
+  r.lang = 'en-US';
+  r.continuous = false;
+  r.interimResults = false;
+
+  r.onresult = (e) => {
+    const transcript = e.results[0][0].transcript.trim().toLowerCase();
+    handleResult(transcript);
+  };
+
+  r.onerror = (e) => {
+    if (e.error === 'no-speech') {
+      setFeedback('没听到，再试一次 🎤', false);
+    }
+    stopListening();
+  };
+
+  r.onend = () => {
+    stopListening();
+    // Auto-restart listening if game is still running
+    if (gameRunning) {
+      setTimeout(() => { if (gameRunning) startListening(); }, 300);
+    }
+  };
+
+  return r;
+}
+
+// ── Game Logic ─────────────────────────────────────────────────────────────
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function nextWord() {
+  if (wordPool.length === 0) wordPool = shuffle(WORDS);
+  currentWord = wordPool.pop();
+  document.getElementById('wordDisplay').textContent = currentWord;
+  document.getElementById('wordCard').className = 'word-card';
+  setFeedback('');
+}
+
+function handleResult(transcript) {
+  const heard = transcript.toLowerCase().replace(/[^a-z]/g, '');
+  const target = currentWord.toLowerCase();
+  if (heard === target || transcript.toLowerCase().includes(target)) {
+    // Correct!
+    score++;
+    document.getElementById('scoreDisplay').textContent = score;
+    document.getElementById('wordCard').className = 'word-card correct';
+    setFeedback('✅ 正确！', true);
+    setTimeout(() => {
+      if (gameRunning) nextWord();
+    }, 600);
+  } else {
+    document.getElementById('wordCard').className = 'word-card wrong';
+    setFeedback(`❌ 听到了"${transcript}"，再试一次`, false);
+    setTimeout(() => {
+      document.getElementById('wordCard').className = 'word-card';
+    }, 500);
+  }
+}
+
+function setFeedback(msg, ok) {
+  const el = document.getElementById('feedbackDisplay');
+  el.textContent = msg;
+  el.className = 'feedback' + (ok === true ? ' ok' : ok === false ? ' err' : '');
+}
+
+// ── Timer ──────────────────────────────────────────────────────────────────
+function startTimer() {
+  const progressBar = document.getElementById('progressBar');
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    document.getElementById('timerDisplay').textContent = timeLeft;
+    progressBar.style.width = (timeLeft / 60 * 100) + '%';
+    if (timeLeft <= 10) {
+      document.getElementById('timerDisplay').className = 'timer urgent';
+    }
+    if (timeLeft <= 0) {
+      endGame();
+    }
+  }, 1000);
+}
+
+// ── Listening controls ─────────────────────────────────────────────────────
+function startListening() {
+  if (!recognition || listening) return;
+  try {
+    recognition.start();
+    listening = true;
+    document.getElementById('micBtn').className = 'mic-btn listening';
+    document.getElementById('micLabel').textContent = '正在听… 大声朗读单词';
+  } catch(e) {}
+}
+
+function stopListening() {
+  listening = false;
+  document.getElementById('micBtn').className = 'mic-btn';
+  document.getElementById('micLabel').textContent = '点击麦克风开始朗读';
+}
+
+function toggleListen() {
+  if (!recognition) return;
+  if (listening) {
+    recognition.stop();
+    stopListening();
+  } else {
+    startListening();
+  }
+}
+
+// ── Start / End / Reset ────────────────────────────────────────────────────
+function startGame() {
+  if (!SpeechRecognition) {
+    document.getElementById('warnMsg').style.display = 'block';
+    return;
+  }
+
+  recognition = initRecognition();
+  score = 0;
+  timeLeft = 60;
+  wordPool = shuffle(WORDS);
+  gameRunning = true;
+
+  document.getElementById('introPanel').style.display = 'none';
+  document.getElementById('resultPanel').style.display = 'none';
+  document.getElementById('gamePanel').style.display = 'block';
+  document.getElementById('scoreDisplay').textContent = '0';
+  document.getElementById('timerDisplay').className = 'timer';
+  document.getElementById('progressBar').style.width = '100%';
+
+  nextWord();
+  startTimer();
+  setTimeout(() => startListening(), 500);
+}
+
+function endGame() {
+  gameRunning = false;
+  clearInterval(timerInterval);
+  if (recognition) { try { recognition.stop(); } catch(e){} }
+  stopListening();
+
+  document.getElementById('gamePanel').style.display = 'none';
+  document.getElementById('resultPanel').style.display = 'block';
+  document.getElementById('resultNum').textContent = score;
+}
+
+function resetGame() {
+  document.getElementById('resultPanel').style.display = 'none';
+  document.getElementById('introPanel').style.display = 'block';
+}
+</script>
+</body>
+</html>
